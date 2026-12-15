@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estoque</title>
+<meta name="theme-color" content="#16202A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Estoque">
+<style>
+:root{
+  --paper:#F4F5F2; --ink:#16202A; --ink-2:#2C3742; --teal:#0C5B52; --teal-soft:#E3EDE9;
+  --amber:#B9772A; --amber-soft:#F7EBD8; --alarm:#A32B2B; --alarm-soft:#F3DEDE;
+  --line:#DDE1DB; --muted:#6C7A76; --card:#FFFFFF;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--sans); background:var(--paper); color:var(--ink);
+  font-size:15px; line-height:1.35; -webkit-font-smoothing:antialiased;
+  overscroll-behavior-y:contain;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
+
+/* ---------- header ---------- */
+.top{
+  position:sticky; top:0; z-index:30; background:var(--ink); color:#fff;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 12px;
+}
+.top-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.wordmark{
+  font-size:11px; font-weight:700; letter-spacing:.22em; text-transform:uppercase;
+  color:#9FB3AE;
+}
+.mode-badge{
+  font-size:9.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+  padding:3px 7px; border:1px solid #4A5A58; border-radius:3px; color:#C8D6D2;
+}
+.mode-badge.consulta{border-color:#7A5B2A;color:#E8C48C}
+.total-line{display:flex;align-items:flex-end;gap:8px;margin-top:6px}
+.total-num{
+  font-family:var(--mono); font-variant-numeric:tabular-nums;
+  font-size:38px; line-height:.95; font-weight:600; letter-spacing:-.02em;
+}
+.total-lbl{font-size:11.5px;color:#9FB3AE;padding-bottom:4px;line-height:1.2;max-width:130px}
+.top-side{margin-left:auto;text-align:right;padding-bottom:2px}
+.top-side b{
+  display:block;font-family:var(--mono);font-variant-numeric:tabular-nums;
+  font-size:17px;font-weight:600;color:#fff
+}
+.top-side span{font-size:10px;color:#9FB3AE;letter-spacing:.06em;text-transform:uppercase}
+
+/* ---------- search / chips ---------- */
+.searchwrap{padding:12px 16px 0;background:var(--paper);position:sticky;top:0;z-index:20}
+.searchbox{
+  display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);
+  border-radius:9px;padding:0 11px;height:42px;
+}
+.searchbox svg{flex:none;opacity:.45}
+.searchbox input{border:0;outline:0;background:none;width:100%;font-size:16px}
+.searchbox input::placeholder{color:#9AA5A0}
+.chips{
+  display:flex;gap:6px;overflow-x:auto;padding:11px 0 2px;margin:0 -16px;padding-left:16px;
+  padding-right:16px;scrollbar-width:none;
+}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;font-size:12px;padding:6px 11px;border-radius:20px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink-2);white-space:nowrap;font-weight:500;
+}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip small{font-family:var(--mono);opacity:.6;margin-left:4px}
+
+/* ---------- list ---------- */
+main{padding:0 0 104px}
+.brand-head{
+  display:flex;align-items:center;gap:8px;padding:16px 16px 7px;
+  position:relative;
+}
+.brand-head h2{
+  margin:0;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);
+}
+.brand-head .rule{flex:1;height:1px;background:var(--line)}
+.brand-head .sum{
+  font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.brand-head .sum b{color:var(--ink);font-weight:600}
+
+.card{
+  background:var(--card);border-radius:10px;margin:0 12px 8px;
+  border:1px solid var(--line);overflow:hidden;
+}
+.row{
+  display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;
+  padding:11px 13px;border-bottom:1px solid #EFF1ED;width:100%;text-align:left;
+}
+.row:last-child{border-bottom:0}
+.row .nm{font-size:14.5px;font-weight:500;letter-spacing:-.01em;line-height:1.25}
+.row .ap{font-size:11.5px;color:var(--muted);margin-top:2px;letter-spacing:.01em}
+.row .ap:empty{display:none}
+.row .right{display:flex;align-items:center;gap:9px}
+.num{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:19px;font-weight:600;
+  letter-spacing:-.02em;min-width:34px;text-align:right;
+}
+.num.zero{color:var(--alarm)}
+.unit{font-size:9.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-left:-4px}
+.tag{
+  font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:4px 6px;border-radius:3px;min-width:52px;text-align:center;
+}
+.tag.ok{background:#DCEDE6;color:#0A4F47}
+.tag.baixo{background:#F6E3C4;color:#7A4A0B}
+.tag.zerado{background:#F1D6D6;color:#8C1F1F}
+
+/* gauge: régua de seringa */
+.gauge{
+  grid-column:1/-1;height:5px;border-radius:0;background:#E8EBE6;position:relative;overflow:hidden;
+  margin-top:2px;
+}
+.gauge i{position:absolute;left:0;top:0;bottom:0;background:var(--teal);border-radius:0}
+.gauge.low i{background:var(--amber)}
+.gauge.dead i{background:var(--alarm)}
+.gauge::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(244,245,242,.9) 13px 14px);
+}
+
+/* ---------- empty ---------- */
+.empty{padding:56px 32px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px;font-weight:600}
+.empty p{margin:0;font-size:13.5px;line-height:1.5}
+
+/* ---------- vendas ---------- */
+.day-head{
+  display:flex;align-items:baseline;justify-content:space-between;
+  padding:18px 16px 8px;
+}
+.day-head h3{margin:0;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.day-head h3 em{font-style:normal;color:var(--muted);font-weight:400;margin-left:6px;font-size:12px}
+.day-head .tot{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.sale{
+  display:flex;align-items:center;gap:10px;padding:10px 13px;
+  border-bottom:1px solid #EFF1ED;
+}
+.sale:last-child{border-bottom:0}
+.sale .q{
+  font-family:var(--mono);font-size:13px;font-weight:600;color:#fff;background:var(--ink);
+  border-radius:4px;padding:4px 7px;min-width:30px;text-align:center;flex:none;
+}
+.sale .info{flex:1;min-width:0}
+.sale .info b{display:block;font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sale .info span{font-size:11px;color:var(--muted)}
+.del{
+  flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  color:#B0BAB5;font-size:18px;line-height:1
+}
+.del:active{background:#F3DEDE;color:var(--alarm)}
+
+/* ---------- painel ---------- */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 12px 4px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 13px}
+.kpi b{
+  display:block;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:26px;
+  font-weight:600;letter-spacing:-.03em;line-height:1.05
+}
+.kpi span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.kpi.warn b{color:var(--alarm)}
+.kpi.good b{color:var(--teal)}
+.sec-title{
+  font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+  padding:22px 16px 8px;color:var(--ink);display:flex;align-items:center;gap:8px
+}
+.sec-title .rule{flex:1;height:1px;background:var(--line)}
+.rank{display:flex;align-items:center;gap:11px;padding:10px 13px;border-bottom:1px solid #EFF1ED}
+.rank:last-child{border-bottom:0}
+.rank .p{
+  font-family:var(--mono);font-size:12px;color:var(--muted);width:18px;flex:none;text-align:right
+}
+.rank .nm{flex:1;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank .v{font-family:var(--mono);font-size:13px;font-weight:600;flex:none}
+
+/* ---------- bottom nav ---------- */
+nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+nav button{
+  height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:#96A29D
+}
+nav button.on{color:var(--ink)}
+nav svg{width:21px;height:21px}
+
+/* ---------- fab ---------- */
+.fab{
+  position:fixed;right:16px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;
+  height:54px;padding:0 20px 0 16px;border-radius:27px;background:var(--teal);color:#fff;
+  display:flex;align-items:center;gap:8px;
+  font-size:14.5px;font-weight:600;letter-spacing:.01em;
+  box-shadow:0 6px 18px rgba(12,91,82,.28);
+  transition:transform .12s ease, opacity .18s;
+}
+.fab:active{transform:scale(.96)}
+.fab.hide{opacity:0;pointer-events:none;transform:scale(.9)}
+.fab svg{width:20px;height:20px}
+
+/* ---------- sheet ---------- */
+.scrim{
+  position:fixed;inset:0;background:rgba(18,26,32,.42);z-index:50;opacity:0;pointer-events:none;
+  transition:opacity .2s
+}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--paper);
+  border-radius:18px 18px 0 0;transform:translateY(102%);transition:transform .26s cubic-bezier(.32,.72,0,1);
+  max-height:92dvh;overflow:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))
+}
+.sheet.on{transform:translateY(0)}
+.sheet-grip{width:38px;height:4px;border-radius:2px;background:#CDD3CD;margin:9px auto 0}
+.sheet-hd{padding:14px 18px 4px}
+.sheet-hd h3{margin:0;font-size:18px;letter-spacing:-.02em;font-weight:600}
+.sheet-hd p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.sheet-bd{padding:14px 18px 0}
+.field{margin-bottom:13px}
+.field label{
+  display:block;font-size:10px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px
+}
+.field input,.field select{
+  width:100%;height:48px;border:1px solid var(--line);border-radius:9px;background:var(--card);
+  padding:0 13px;outline:0;font-size:16px;appearance:none
+}
+.field input:focus,.field select:focus{border-color:var(--teal)}
+.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:9px;background:var(--card);overflow:hidden}
+.stepper button{width:58px;height:52px;font-size:24px;color:var(--ink);display:grid;place-items:center}
+.stepper button:active{background:var(--teal-soft)}
+.stepper input{
+  flex:1;border:0;height:52px;text-align:center;font-family:var(--mono);font-size:24px;font-weight:600;
+  background:none;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0
+}
+.hint{font-size:12px;color:var(--muted);margin:-6px 0 13px}
+.hint b{color:var(--ink)}
+.btn{
+  width:100%;height:52px;border-radius:10px;background:var(--ink);color:#fff;font-size:16px;
+  font-weight:600;letter-spacing:.01em
+}
+.btn:active{opacity:.86}
+.btn.teal{background:var(--teal)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--card);color:var(--alarm);border:1px solid #E7CFCF}
+.btn + .btn{margin-top:9px}
+.btn-row{display:flex;gap:9px;margin-top:4px}
+.btn-row .btn{margin-top:0}
+.actions{display:grid;gap:9px;margin-top:6px}
+.sheet .note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.45}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
+  background:var(--ink);color:#fff;font-size:13px;padding:11px 16px;border-radius:9px;z-index:60;
+  opacity:0;pointer-events:none;transition:all .22s;max-width:86vw;text-align:center
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* settings */
+.set-item{
+  display:flex;align-items:center;gap:12px;padding:14px 13px;border-bottom:1px solid #EFF1ED;width:100%;
+  text-align:left
+}
+.set-item:last-child{border-bottom:0}
+.set-item .t{flex:1}
+.set-item .t b{display:block;font-size:14px;font-weight:500}
+.set-item .t span{font-size:12px;color:var(--muted);display:block;margin-top:2px;line-height:1.35}
+.switch{width:46px;height:28px;border-radius:14px;background:#D6DBD6;position:relative;flex:none;transition:.18s}
+.switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch.on{background:var(--teal)}
+.switch.on i{left:21px}
+.foot{text-align:center;font-size:11px;color:#9AA5A0;padding:24px 20px 8px;line-height:1.5}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div class="wordmark">Estoque</div>
+    <div class="mode-badge" id="modeBadge">Dono</div>
+  </div>
+  <div class="total-line">
+    <div class="total-num" id="totalUnits">0</div>
+    <div class="total-lbl" id="totalLbl">unidades em<br>estoque</div>
+    <div class="top-side">
+      <b id="todayUnits">0</b><span>vendidas hoje</span>
+    </div>
+  </div>
+</header>
+
+<div id="view-estoque">
+  <div class="searchwrap">
+    <div class="searchbox">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+      <input id="q" type="search" placeholder="Buscar produto" autocomplete="off">
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div id="stockList"></div>
+</div>
+
+<div id="view-vendas" hidden>
+  <div id="salesList"></div>
+</div>
+
+<div id="view-painel" hidden>
+  <div class="kpis" id="kpis"></div>
+  <div class="sec-title">Mais vendidos <span class="rule"></span></div>
+  <div class="card" id="rankCard"></div>
+  <div class="sec-title">Precisa repor <span class="rule"></span></div>
+  <div class="card" id="critCard"></div>
+  <div class="sec-title">Entradas e ajustes <span class="rule"></span></div>
+  <div class="card" id="movesCard"></div>
+</div>
+
+<div id="view-ajustes" hidden>
+  <div class="sec-title">Modo de uso <span class="rule"></span></div>
+  <div class="card">
+    <button class="set-item" id="toggleMode">
+      <div class="t"><b>Modo consulta</b><span>Esconde os botões de venda. Bom para quem só acompanha o saldo.</span></div>
+      <div class="switch" id="modeSwitch"><i></i></div>
+    </button>
+  </div>
+  <div class="sec-title">Compartilhar com outra pessoa <span class="rule"></span></div>
+  <div class="card">
+    <button class="set-item" id="btnCopy">
+      <div class="t"><b>Enviar resumo por mensagem</b><span>Saldo total, itens zerados e itens baixos em texto pronto para o WhatsApp.</span></div>
+      <span style="color:#B0BAB5;font-size:19px">›</span>
+    </button>
+    <button class="set-item" id="btnExport">
+      <div class="t"><b>Exportar backup</b><span>Arquivo com todo o estoque e o histórico, para a outra pessoa importar no app dela.</span></div>
+      <span style="color:#B0BAB5;font-size:19px">›</span>
+    </button>
+    <button class="set-item" id="btnImport">
+      <div class="t"><b>Importar backup</b><span>Substitui os dados deste aparelho pelos do arquivo escolhido.</span></div>
+      <span style="color:#B0BAB5;font-size:19px">›</span>
+    </button>
+    <input type="file" id="fileIn" accept="application/json,.json" hidden>
+  </div>
+  <div class="sec-title">Dados <span class="rule"></span></div>
+  <div class="card">
+    <button class="set-item" id="btnReset">
+      <div class="t"><b style="color:#A32B2B">Recomeçar do zero</b><span>Apaga vendas, entradas e ajustes e volta ao estoque inicial digitado.</span></div>
+      <span style="color:#B0BAB5;font-size:19px">›</span>
+    </button>
+  </div>
+  <div class="foot">
+    App de uso pessoal · dados gravados neste aparelho<br>
+    Para instalar: Safari → Compartilhar → Adicionar à Tela de Início
+  </div>
+</div>
+
+<button class="fab" id="fab">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+  Venda
+</button>
+
+<nav>
+  <button data-view="estoque" class="on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    Estoque
+  </button>
+  <button data-view="vendas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+    Vendas
+  </button>
+  <button data-view="painel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Painel
+  </button>
+  <button data-view="ajustes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/></svg>
+    Ajustes
+  </button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-grip"></div>
+  <div id="sheetBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SEED = [{"id":"P1","marca":"King","nome":"Dianabol 100 comp · 10 mg","ap":"100 comp · 10 mg","inicial":1},{"id":"P2","marca":"King","nome":"Oxandrolona 50 comp · 10 mg","ap":"50 comp · 10 mg","inicial":4},{"id":"P3","marca":"King","nome":"Oxandrolic 100 comp · 5 mg","ap":"100 comp · 5 mg","inicial":2},{"id":"P4","marca":"King","nome":"Anadrol (Hemogenin)","ap":"","inicial":3},{"id":"P5","marca":"King","nome":"Stanozolol comp · 10 mg","ap":"comp · 10 mg","inicial":5},{"id":"P6","marca":"King","nome":"Turinabol","ap":"","inicial":6},{"id":"P7","marca":"King","nome":"Oxan 20 mg","ap":"20 mg","inicial":0},{"id":"P8","marca":"King","nome":"Stan 30 ml","ap":"30 ml","inicial":1},{"id":"P9","marca":"King","nome":"Boldebolic","ap":"","inicial":2},{"id":"P10","marca":"King","nome":"Masteron Propionato","ap":"","inicial":20},{"id":"P11","marca":"King","nome":"Masteron Enantato (slow)","ap":"","inicial":5},{"id":"P12","marca":"King","nome":"Parabolan (Trembo Acetato)","ap":"","inicial":6},{"id":"P13","marca":"King","nome":"Finaplix (Trembo Enantato)","ap":"","inicial":0},{"id":"P14","marca":"King","nome":"Cutstack","ap":"","inicial":7},{"id":"P15","marca":"King","nome":"NPP Dynabolan","ap":"","inicial":12},{"id":"P16","marca":"King","nome":"Testex Cipionato","ap":"","inicial":2},{"id":"P17","marca":"King","nome":"Primobolan","ap":"","inicial":5},{"id":"P18","marca":"King","nome":"Testoviron","ap":"","inicial":23},{"id":"P19","marca":"King","nome":"Sustanon","ap":"","inicial":15},{"id":"P20","marca":"King","nome":"Deca","ap":"","inicial":0},{"id":"P21","marca":"Lander","nome":"Enantato de Testosterona","ap":"","inicial":12},{"id":"P22","marca":"Lander","nome":"Durateston","ap":"","inicial":8},{"id":"P23","marca":"Lander","nome":"NPP (Nandrolona Fenilprop.)","ap":"","inicial":3},{"id":"P24","marca":"Lander","nome":"Trembo Acetato","ap":"","inicial":3},{"id":"P25","marca":"Lander","nome":"Trembo Enantato","ap":"","inicial":1},{"id":"P26","marca":"Lander","nome":"Decaland","ap":"","inicial":5},{"id":"P27","marca":"Lander","nome":"Cipionato Testoland","ap":"","inicial":1},{"id":"P28","marca":"Lander","nome":"Metelonona (Primo)","ap":"","inicial":1},{"id":"P29","marca":"Lander","nome":"Drostanolona Propionato (Masteron)","ap":"","inicial":4},{"id":"P30","marca":"Lander","nome":"Clenbuterol comp","ap":"comp","inicial":1},{"id":"P31","marca":"Lander","nome":"Hemogenin (Oximetolona) 50 mg","ap":"50 mg","inicial":3},{"id":"P32","marca":"Lander","nome":"Oxan 5 mg","ap":"5 mg","inicial":1},{"id":"P33","marca":"Lander","nome":"Oxan 10 mg","ap":"10 mg","inicial":0},{"id":"P34","marca":"Lander","nome":"Proviron (Androlic)","ap":"","inicial":4},{"id":"P35","marca":"Lander","nome":"Stan 30 ml","ap":"30 ml","inicial":1},{"id":"P36","marca":"Lander","nome":"Stan oral 10 mg","ap":"10 mg","inicial":2},{"id":"P37","marca":"Lander","nome":"Dianabol (Metandrostenolona)","ap":"","inicial":1},{"id":"P38","marca":"Lander","nome":"Drostanolona Diamond","ap":"","inicial":2},{"id":"P39","marca":"Muscle Pharma","nome":"Enantato Testoviron 250","ap":"250","inicial":0},{"id":"P40","marca":"Muscle Pharma","nome":"Testoviron 100","ap":"100","inicial":0},{"id":"P41","marca":"Muscle Pharma","nome":"Masteron","ap":"","inicial":7},{"id":"P42","marca":"Muscle Pharma","nome":"Stan Oral","ap":"","inicial":0},{"id":"P43","marca":"Muscle Pharma","nome":"Primo","ap":"","inicial":7},{"id":"P44","marca":"Muscle Pharma","nome":"Testex Cipionato","ap":"","inicial":1},{"id":"P45","marca":"Muscle Pharma","nome":"Sustanon","ap":"","inicial":0},{"id":"P46","marca":"Muscle Pharma","nome":"Boldenona","ap":"","inicial":2},{"id":"P47","marca":"Muscle Pharma","nome":"Parabolan (Trembo)","ap":"","inicial":0},{"id":"P48","marca":"Muscle Pharma","nome":"Drostanolona Premium","ap":"","inicial":2},{"id":"P49","marca":"Muscle Pharma","nome":"Anadrol","ap":"","inicial":2},{"id":"P50","marca":"Muscle Pharma","nome":"Oxan 5 mg","ap":"5 mg","inicial":1},{"id":"P51","marca":"New Generation","nome":"Masteron Acetato","ap":"","inicial":0},{"id":"P52","marca":"New Generation","nome":"Masteron Enantato","ap":"","inicial":1},{"id":"P53","marca":"New Generation","nome":"Sustanon","ap":"","inicial":1},{"id":"P54","marca":"New Generation","nome":"Testosterona (aq/enan)","ap":"","inicial":0},{"id":"P55","marca":"New Generation","nome":"Primo","ap":"","inicial":1},{"id":"P56","marca":"New Generation","nome":"Trembo","ap":"","inicial":0},{"id":"P57","marca":"Cooper","nome":"Enantato","ap":"","inicial":2},{"id":"P58","marca":"Cooper","nome":"Cipionato de Testosterona","ap":"","inicial":1},{"id":"P59","marca":"Cooper","nome":"Stan Oral","ap":"","inicial":1},{"id":"P60","marca":"Cooper","nome":"Deca","ap":"","inicial":1},{"id":"P61","marca":"Cooper","nome":"Oximetolona (Hemogenin)","ap":"","inicial":2},{"id":"P62","marca":"Cooper","nome":"Fluoximesterona (Halotestin)","ap":"","inicial":2},{"id":"P63","marca":"Cooper","nome":"Durateston (Testo Mix)","ap":"","inicial":3},{"id":"P64","marca":"Tizerpatidas","nome":"TG 15 mg (caixa)","ap":"15 mg · caixa","inicial":2},{"id":"P65","marca":"Tizerpatidas","nome":"TG 7,5 mg (caixa)","ap":"7,5 mg · caixa","inicial":15},{"id":"P66","marca":"Tizerpatidas","nome":"Tirzedral (caixa)","ap":"caixa","inicial":2},{"id":"P67","marca":"Tizerpatidas","nome":"Lipoless 4 ampolas (caixa)","ap":"4 ampolas · caixa","inicial":3},{"id":"P68","marca":"Tizerpatidas","nome":"Lipoless ampola única (caixa)","ap":"ampola única · caixa","inicial":3},{"id":"P69","marca":"Tizerpatidas","nome":"Lipoland (caixa)","ap":"caixa","inicial":1},{"id":"P70","marca":"Tizerpatidas","nome":"Gluconex (caixa)","ap":"caixa","inicial":3},{"id":"P71","marca":"Tizerpatidas","nome":"T33 1 ampola (caixa)","ap":"1 ampola · caixa","inicial":1},{"id":"P72","marca":"Tizerpatidas","nome":"T33 4 ampolas (caixa)","ap":"4 ampolas · caixa","inicial":1},{"id":"P73","marca":"Tizerpatidas","nome":"Tizerc ampola única (caixa)","ap":"ampola única · caixa","inicial":2},{"id":"P74","marca":"Tizerpatidas","nome":"Tizerc 4 ampolas (caixa)","ap":"4 ampolas · caixa","inicial":1},{"id":"P75","marca":"Tizerpatidas","nome":"Tizerpatida Thera liófilo (caixa)","ap":"liofilizada · caixa","inicial":3},{"id":"P76","marca":"Retatrutida","nome":"Retagen 40 mg Oxygen","ap":"40 mg · Oxygen","inicial":0},{"id":"P77","marca":"Retatrutida","nome":"Retagen 80 mg Oxygen","ap":"80 mg · Oxygen","inicial":2},{"id":"P78","marca":"Retatrutida","nome":"Reta Gen Health 60 mg","ap":"60 mg","inicial":2},{"id":"P79","marca":"Retatrutida","nome":"Reta 120 mg Oxygen","ap":"120 mg · Oxygen","inicial":1},{"id":"P80","marca":"Peptídeos","nome":"Slupp Oxygen","ap":"Oxygen","inicial":2},{"id":"P81","marca":"Peptídeos","nome":"Glow Oxygen bujão","ap":"bujão · Oxygen","inicial":2},{"id":"P82","marca":"Peptídeos","nome":"PT-141","ap":"","inicial":1},{"id":"P83","marca":"Peptídeos","nome":"CBL-514","ap":"","inicial":2},{"id":"P84","marca":"Peptídeos","nome":"GHK-Cu 50 mg Bionexis","ap":"50 mg · Bionexis","inicial":2},{"id":"P85","marca":"Peptídeos","nome":"GHK-Cu 100 mg bujão Oxygen","ap":"100 mg · Oxygen","inicial":1},{"id":"P86","marca":"Peptídeos","nome":"Caneta Glow Oxygen","ap":"Oxygen","inicial":2},{"id":"P87","marca":"Peptídeos","nome":"Caneta GHK-Cu 100 mg Oxygen","ap":"100 mg · Oxygen","inicial":1},{"id":"P88","marca":"Peptídeos","nome":"BPC-157 10 mg","ap":"10 mg","inicial":1},{"id":"P89","marca":"Peptídeos","nome":"CJC-1295 + Ipamorelin 10 mg Oxygen","ap":"10 mg · Oxygen","inicial":1},{"id":"P90","marca":"Peptídeos","nome":"CJC-1295 DAC + IPA 10 mg Biogenesis","ap":"10 mg · Biogenesis","inicial":1},{"id":"P91","marca":"Peptídeos","nome":"Tesamorelin 10 mg Biogenesis","ap":"10 mg · Biogenesis","inicial":3},{"id":"P92","marca":"Peptídeos","nome":"Tesa Biohack 20 mg","ap":"20 mg","inicial":3},{"id":"P93","marca":"Peptídeos","nome":"Tesamorelin 20 mg Oxygen","ap":"20 mg · Oxygen","inicial":1},{"id":"P94","marca":"Peptídeos","nome":"Água Bacteriostática 2 ml","ap":"2 ml","inicial":17},{"id":"P95","marca":"Peptídeos","nome":"Água Bacteriostática 10 ml Gen Health","ap":"10 ml","inicial":2},{"id":"P96","marca":"Peptídeos","nome":"HGH Fragment Oxygen","ap":"Oxygen","inicial":1},{"id":"P97","marca":"Peptídeos","nome":"Klow 80 mg Synergy","ap":"80 mg · Synergy","inicial":1}];
+</script>
+<script>
+'use strict';
+/* ============ estado ============ */
+const KEY = 'estoque_v2';
+let state = loadState();
+let view = 'estoque';
+let q = '';
+let brandFilter = '';
+let sheetOpen = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && Array.isArray(s.products) && s.products.length) return s;
+    }
+  } catch (e) {}
+  return {
+    products: SEED.map(p => ({ id: p.id, marca: p.marca, nome: p.nome, ap: p.ap, inicial: p.inicial })),
+    sales: [], moves: [], mode: 'dono', created: todayISO()
+  };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Não foi possível gravar neste aparelho.'); } }
+
+/* ============ utilidades ============ */
+const $ = s => document.querySelector(s);
+const nf = n => new Intl.NumberFormat('pt-BR').format(n);
+const nbsp = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function todayISO() { const d = new Date(); return iso(d); }
+function iso(d) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function parseISO(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+const WD = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function dayLabel(s) {
+  const t = todayISO();
+  if (s === t) return 'Hoje';
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (s === iso(y)) return 'Ontem';
+  const d = parseISO(s);
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' · ' + WD[d.getDay()];
+}
+function shortDate(s) {
+  const d = parseISO(s);
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function norm(s) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+/* ============ cálculos ============ */
+function totals() {
+  const sold = {}, inn = {}, adj = {};
+  for (const s of state.sales) sold[s.pid] = (sold[s.pid] || 0) + s.qty;
+  for (const m of state.moves) {
+    if (m.tipo === 'entrada') inn[m.pid] = (inn[m.pid] || 0) + m.qty;
+    else adj[m.pid] = (adj[m.pid] || 0) + m.qty;
+  }
+  return { sold, inn, adj };
+}
+function calc() {
+  const t = totals();
+  const rows = state.products.map(p => {
+    const ini = p.inicial, ent = t.inn[p.id] || 0, aj = t.adj[p.id] || 0, vd = t.sold[p.id] || 0;
+    const base = ini + ent + aj;
+    const saldo = base - vd;
+    const cap = Math.max(base, saldo, 1);
+    return {
+      p, ini, ent, aj, vd, saldo, base, cap,
+      pct: Math.max(0, Math.min(100, (saldo / cap) * 100)),
+      st: saldo <= 0 ? 'zerado' : saldo <= 2 ? 'baixo' : 'ok'
+    };
+  });
+  const byId = {};
+  rows.forEach(r => byId[r.p.id] = r);
+  return { rows, byId, t };
+}
+function soldTotal() { return state.sales.reduce((a, s) => a + s.qty, 0); }
+function daysAgo(n) {
+  const d = new Date(); d.setDate(d.getDate() - n); return iso(d);
+}
+
+/* ============ render: cabeçalho ============ */
+function renderTop(c) {
+  const units = c.rows.reduce((a, r) => a + Math.max(0, r.saldo), 0);
+  $('#totalUnits').textContent = nf(units);
+  const today = state.sales.filter(s => s.date === todayISO()).reduce((a, s) => a + s.qty, 0);
+  $('#todayUnits').textContent = nf(today);
+  const badge = $('#modeBadge');
+  if (state.mode === 'consulta') { badge.textContent = 'Consulta'; badge.classList.add('consulta'); }
+  else { badge.textContent = 'Dono'; badge.classList.remove('consulta'); }
+  $('#fab').classList.toggle('hide', state.mode === 'consulta' || view === 'ajustes');
+}
+
+/* ============ render: estoque ============ */
+function renderChips(c) {
+  const count = {}, units = {};
+  c.rows.forEach(r => {
+    count[r.p.marca] = (count[r.p.marca] || 0) + 1;
+    units[r.p.marca] = (units[r.p.marca] || 0) + Math.max(0, r.saldo);
+  });
+  const brands = [...new Set(state.products.map(p => p.marca))];
+  let h = `<button class="chip ${brandFilter === '' ? 'on' : ''}" data-b="">Todas<small>${units ? Object.values(units).reduce((a, b) => a + b, 0) : 0}</small></button>`;
+  for (const b of brands) {
+    h += `<button class="chip ${brandFilter === b ? 'on' : ''}" data-b="${nbsp(b)}">${nbsp(b)}<small>${units[b] || 0}</small></button>`;
+  }
+  $('#chips').innerHTML = h;
+}
+function renderStock(c) {
+  renderChips(c);
+  const term = norm(q.trim());
+  let list = c.rows;
+  if (brandFilter) list = list.filter(r => r.p.marca === brandFilter);
+  if (term) list = list.filter(r => norm(r.p.nome + ' ' + r.p.ap).includes(term));
+
+  if (!list.length) {
+    $('#stockList').innerHTML = `<div class="empty"><b>Nenhum produto encontrado</b><p>Tente outro nome ou toque em “Todas” para ver o estoque completo.</p></div>`;
+    return;
+  }
+  let html = '', cur = '';
+  const groups = {};
+  for (const r of list) (groups[r.p.marca] = groups[r.p.marca] || []).push(r);
+  for (const marca of Object.keys(groups)) {
+    const arr = groups[marca];
+    const un = arr.reduce((a, r) => a + Math.max(0, r.saldo), 0);
+    const zero = arr.filter(r => r.saldo <= 0).length;
+    html += `<div class="brand-head"><h2>${nbsp(marca)}</h2><span class="rule"></span>
+      <span class="sum"><b>${nf(un)}</b> un.${zero ? ' · ' + zero + ' zer.' : ''}</span></div><div class="card">`;
+    for (const r of arr) {
+      const cls = r.st === 'ok' ? '' : r.st;
+      html += `<button class="row" data-pid="${r.p.id}">
+        <div><div class="nm">${nbsp(r.p.nome)}</div><div class="ap">${r.p.ap ? nbsp(r.p.ap) : ''}</div></div>
+        <div class="right">
+          <div class="num ${r.saldo <= 0 ? 'zero' : ''}">${nf(r.saldo)}</div>
+          <span class="tag ${r.st}">${r.st === 'ok' ? 'OK' : r.st === 'baixo' ? 'Baixo' : 'Zerado'}</span>
+        </div>
+        <div class="gauge ${cls}"><i style="width:${r.pct.toFixed(1)}%"></i></div>
+      </button>`;
+    }
+    html += `</div>`;
+  }
+  $('#stockList').innerHTML = html;
+}
+
+/* ============ render: vendas ============ */
+function renderSales() {
+  const byDay = {};
+  for (const s of state.sales) (byDay[s.date] = byDay[s.date] || []).push(s);
+  const days = Object.keys(byDay).sort().reverse();
+  if (!days.length) {
+    $('#salesList').innerHTML = `<div class="empty"><b>Nenhuma venda lançada</b><p>Toque em “Venda” para registrar a primeira. O saldo do produto cai sozinho.</p></div>`;
+    return;
+  }
+  const byId = {};
+  state.products.forEach(p => byId[p.id] = p);
+  let h = '';
+  for (const d of days) {
+    const arr = byDay[d].slice().sort((a, b) => (b.ts || '').localeCompare(a.ts || ''));
+    const units = arr.reduce((a, s) => a + s.qty, 0);
+    h += `<div class="day-head"><h3>${dayLabel(d)}<em>${arr.length} ${arr.length > 1 ? 'vendas' : 'venda'}</em></h3>
+      <span class="tot">${units} un.</span></div><div class="card">`;
+    for (const s of arr) {
+      const p = byId[s.pid];
+      const extra = [p ? p.ap : '', s.cliente ? 'cliente: ' + s.cliente : '', s.valor ? 'R$ ' + nf(s.valor) : ''].filter(Boolean).join(' · ');
+      h += `<div class="sale">
+        <span class="q">${s.qty}</span>
+        <div class="info"><b>${p ? nbsp(p.nome) : 'Produto removido'}</b><span>${nbsp(extra || (p ? p.marca : ''))}</span></div>
+        <button class="del" data-del="${s.id}" aria-label="Excluir venda">×</button>
+      </div>`;
+    }
+    h += `</div>`;
+  }
+  $('#salesList').innerHTML = h;
+}
+
+/* ============ render: painel ============ */
+function renderPanel(c) {
+  const units = c.rows.reduce((a, r) => a + Math.max(0, r.saldo), 0);
+  const sold = soldTotal();
+  const zer = c.rows.filter(r => r.saldo <= 0).length;
+  const bai = c.rows.filter(r => r.saldo > 0 && r.saldo <= 2).length;
+  const inRange = (n) => {
+    const from = daysAgo(n - 1);
+    return state.sales.filter(s => s.date >= from && s.date <= todayISO()).reduce((a, s) => a + s.qty, 0);
+  };
+  $('#kpis').innerHTML = `
+    <div class="kpi good"><b>${nf(units)}</b><span>Em estoque</span></div>
+    <div class="kpi"><b>${nf(sold)}</b><span>Vendidas no total</span></div>
+    <div class="kpi warn"><b>${zer}</b><span>Zerados</span></div>
+    <div class="kpi warn"><b>${bai}</b><span>Nível baixo</span></div>
+    <div class="kpi"><b>${nf(inRange(1))}</b><span>Hoje</span></div>
+    <div class="kpi"><b>${nf(inRange(7))}</b><span>Últimos 7 dias</span></div>
+    <div class="kpi"><b>${nf(inRange(30))}</b><span>Últimos 30 dias</span></div>
+    <div class="kpi"><b>${nf(c.rows.length)}</b><span>Itens cadastrados</span></div>`;
+
+  const top = c.rows.filter(r => r.vd > 0).sort((a, b) => b.vd - a.vd).slice(0, 5);
+  $('#rankCard').innerHTML = top.length
+    ? top.map((r, i) => `<div class="rank"><span class="p">${i + 1}</span><span class="nm">${nbsp(r.p.nome)}</span><span class="v">${r.vd}</span></div>`).join('')
+    : `<div class="empty" style="padding:34px 24px"><b>Ainda sem vendas</b><p>O ranking aparece depois do primeiro lançamento.</p></div>`;
+
+  const crit = c.rows.filter(r => r.saldo <= 2).sort((a, b) => a.saldo - b.saldo);
+  $('#critCard').innerHTML = crit.length
+    ? crit.map(r => (`<div class="sale"><span class="q" style="background:${r.saldo <= 0 ? '#A32B2B' : '#B9772A'}">${r.saldo}</span>
+        <div class="info"><b>${nbsp(r.p.nome)}</b><span>${nbsp(r.p.marca)}${r.p.ap ? ' · ' + nbsp(r.p.ap) : ''}</span></div></div>`)).join('')
+    : `<div class="empty" style="padding:34px 24px"><b>Tudo acima do mínimo</b><p>Nenhum item com 2 unidades ou menos.</p></div>`;
+
+  const moves = state.moves.slice().sort((a, b) => (b.ts || '').localeCompare(a.ts || '')).slice(0, 6);
+  const byId = {};
+  state.products.forEach(p => byId[p.id] = p);
+  $('#movesCard').innerHTML = moves.length
+    ? moves.map(m => {
+      const p = byId[m.pid];
+      const sinal = m.tipo === 'entrada' ? '+' : (m.qty > 0 ? '+' : '');
+      return `<div class="sale"><span class="q" style="background:${m.tipo === 'entrada' ? '#0C5B52' : '#6C7A76'}">${sinal}${m.qty}</span>
+        <div class="info"><b>${p ? nbsp(p.nome) : '—'}</b><span>${m.tipo === 'entrada' ? 'Entrada' : 'Ajuste'} · ${shortDate(m.date)}${m.obs ? ' · ' + nbsp(m.obs) : ''}</span></div></div>`;
+    }).join('')
+    : `<div class="empty" style="padding:34px 24px"><b>Sem movimentos</b><p>Entradas de compra e ajustes de contagem aparecem aqui.</p></div>`;
+}
+
+/* ============ render geral ============ */
+function render() {
+  const c = calc();
+  renderTop(c);
+  if (view === 'estoque') renderStock(c);
+  if (view === 'vendas') renderSales();
+  if (view === 'painel') renderPanel(c);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  ['estoque', 'vendas', 'painel', 'ajustes'].forEach(v => { $('#view-' + v).hidden = v !== view; });
+}
+
+/* ============ sheet ============ */
+function openSheet(html) {
+  $('#sheetBody').innerHTML = html;
+  $('#scrim').classList.add('on');
+  $('#sheet').classList.add('on');
+  sheetOpen = true;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  $('#scrim').classList.remove('on');
+  $('#sheet').classList.remove('on');
+  sheetOpen = false;
+  document.body.style.overflow = '';
+}
+$('#scrim').addEventListener('click', closeSheet);
+
+function productOptions(sel) {
+  let h = '';
+  for (const marca of [...new Set(state.products.map(p => p.marca))]) {
+    h += `<optgroup label="${nbsp(marca)}">`;
+    for (const p of state.products.filter(x => x.marca === marca)) {
+      h += `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${nbsp(p.nome)}${p.ap ? ' — ' + nbsp(p.ap) : ''}</option>`;
+    }
+    h += `</optgroup>`;
+  }
+  return h;
+}
+
+/* --- detalhe do produto --- */
+function openProduct(pid) {
+  const c = calc();
+  const r = c.byId[pid];
+  if (!r) return;
+  const consulta = state.mode === 'consulta';
+  const hist = state.sales.filter(s => s.pid === pid).slice(-4).reverse();
+  openSheet(`
+    <div class="sheet-hd">
+      <h3>${nbsp(r.p.nome)}</h3>
+      <p>${nbsp(r.p.marca)}${r.p.ap ? ' · ' + nbsp(r.p.ap) : ''}</p>
+    </div>
+    <div class="sheet-bd">
+      <div style="display:flex;align-items:flex-end;gap:10px;margin:6px 0 4px">
+        <div class="num" style="font-size:46px;min-width:0">${nf(r.saldo)}</div>
+        <div class="unit" style="margin-bottom:9px">unidades disponíveis</div>
+      </div>
+      <div class="gauge ${r.st === 'ok' ? '' : r.st}" style="height:6px;margin-bottom:14px"><i style="width:${r.pct.toFixed(1)}%"></i></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px">
+        <div class="kpi" style="padding:10px"><b style="font-size:19px">${nf(r.ini)}</b><span>Inicial</span></div>
+        <div class="kpi" style="padding:10px"><b style="font-size:19px">${nf(r.ent + (r.aj ? r.aj : 0))}</b><span>Entradas</span></div>
+        <div class="kpi" style="padding:10px"><b style="font-size:19px">${nf(r.vd)}</b><span>Vendido</span></div>
+      </div>
+      ${hist.length ? `<div class="field"><label>Últimas vendas</label>
+        <div class="card" style="margin:0 0 12px">${hist.map(s => `<div class="sale"><span class="q">${s.qty}</span>
+          <div class="info"><b>${shortDate(s.date)}</b><span>${s.cliente ? nbsp(s.cliente) : 'sem cliente'}</span></div></div>`).join('')}</div></div>` : ''}
+      ${consulta
+        ? `<div class="note">Modo consulta: os botões de venda ficam disponíveis apenas no aparelho do dono.</div>`
+        : `<div class="actions">
+            <button class="btn teal" data-act="sale" data-pid="${pid}">Registrar venda</button>
+            <div class="btn-row">
+              <button class="btn ghost" data-act="entrada" data-pid="${pid}" style="flex:1">Entrada</button>
+              <button class="btn ghost" data-act="ajuste" data-pid="${pid}" style="flex:1">Ajustar</button>
+            </div>
+          </div>`}
+      <div class="note">Saldo = estoque inicial + entradas + ajustes − vendas.</div>
+    </div>`);
+}
+
+/* --- venda --- */
+function openSale(pid) {
+  const c = calc();
+  const first = pid || (c.rows.find(r => r.saldo > 0) || c.rows[0]).p.id;
+  const saldo = c.byId[first] ? c.byId[first].saldo : 0;
+  openSheet(`
+    <div class="sheet-hd"><h3>Registrar venda</h3><p>A baixa no estoque é automática.</p></div>
+    <div class="sheet-bd">
+      <div class="field"><label>Produto</label>
+        <select id="sProd">${productOptions(first)}</select></div>
+      <div class="field"><label>Quantidade</label>
+        <div class="stepper">
+          <button type="button" data-step="-1">−</button>
+          <input id="sQty" type="number" inputmode="numeric" min="1" value="1">
+          <button type="button" data-step="1">+</button>
+        </div>
+      </div>
+      <div class="hint" id="sHint"></div>
+      <div class="field"><label>Data</label><input id="sDate" type="date" value="${todayISO()}"></div>
+      <div class="field"><label>Cliente (opcional)</label><input id="sCli" type="text" placeholder="Nome" autocomplete="off"></div>
+      <div class="field"><label>Valor da venda (R$)</label>
+        <input id="sVal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+      <button class="btn teal" id="sSave">Confirmar venda</button>
+      <div class="note">Ao confirmar, a quantidade sai do saldo deste produto.</div>
+    </div>`);
+  const prod = $('#sProd'), qty = $('#sQty'), hint = $('#sHint');
+  const upd = () => {
+    const r = c.byId[prod.value];
+    hint.innerHTML = r ? `Saldo atual: <b>${nf(r.saldo)} un.</b>${r.saldo <= 0 ? ' — produto zerado' : ''}` : '';
+  };
+  prod.addEventListener('change', upd); upd();
+  document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+    const d = Number(b.dataset.step);
+    qty.value = Math.max(1, (Number(qty.value) || 1) + d);
+  }));
+  $('#sSave').addEventListener('click', () => {
+    const r = c.byId[prod.value];
+    const n = Math.floor(Number(qty.value) || 0);
+    if (!n || n < 1) return toast('Informe uma quantidade a partir de 1.');
+    if (r && n > r.saldo) return toast(`Só há ${nf(r.saldo)} un. de ${r.p.nome.split(' · ')[0]}.`);
+    state.sales.push({
+      id: uid(), ts: new Date().toISOString(), date: $('#sDate').value || todayISO(),
+      pid: prod.value, qty: n, cliente: $('#sCli').value.trim(), valor: Math.round((Number($('#sVal').value) || 0) * 100) / 100
+    });
+    save(); closeSheet(); render();
+    toast(`Venda registrada · −${n} un. no estoque`);
+  });
+}
+
+/* --- entrada --- */
+function openEntrada(pid) {
+  const c = calc();
+  const first = pid || state.products[0].id;
+  openSheet(`
+    <div class="sheet-hd"><h3>Entrada de estoque</h3><p>Compras e reposições somam ao saldo.</p></div>
+    <div class="sheet-bd">
+      <div class="field"><label>Produto</label><select id="eProd">${productOptions(first)}</select></div>
+      <div class="field"><label>Quantidade</label>
+        <div class="stepper"><button type="button" data-step="-1">−</button>
+          <input id="eQty" type="number" inputmode="numeric" min="1" value="1">
+          <button type="button" data-step="1">+</button></div></div>
+      <div class="hint" id="eHint"></div>
+      <div class="field"><label>Data</label><input id="eDate" type="date" value="${todayISO()}"></div>
+      <div class="field"><label>Observação</label><input id="eObs" type="text" placeholder="Fornecedor, lote…" autocomplete="off"></div>
+      <button class="btn" id="eSave">Adicionar ao estoque</button>
+    </div>`);
+  const prod = $('#eProd'), qty = $('#eQty');
+  $('#eHint').innerHTML = `Saldo atual: <b>${nf(c.byId[first].saldo)} un.</b>`;
+  prod.addEventListener('change', () => { $('#eHint').innerHTML = `Saldo atual: <b>${nf(c.byId[prod.value].saldo)} un.</b>`; });
+  document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+    qty.value = Math.max(1, (Number(qty.value) || 1) + Number(b.dataset.step));
+  }));
+  $('#eSave').addEventListener('click', () => {
+    const n = Math.floor(Number(qty.value) || 0);
+    if (n < 1) return toast('Informe uma quantidade a partir de 1.');
+    state.moves.push({
+      id: uid(), ts: new Date().toISOString(), date: $('#eDate').value || todayISO(),
+      pid: prod.value, qty: n, tipo: 'entrada', obs: $('#eObs').value.trim()
+    });
+    save(); closeSheet(); render(); toast(`Entrada registrada · +${n} un.`);
+  });
+}
+
+/* --- ajuste --- */
+function openAjuste(pid) {
+  const c = calc();
+  const r = c.byId[pid];
+  openSheet(`
+    <div class="sheet-hd"><h3>Ajustar contagem</h3><p>${nbsp(r.p.nome)}</p></div>
+    <div class="sheet-bd">
+      <div class="field"><label>Quantidade contada na prateleira</label>
+        <input id="aQty" type="number" inputmode="numeric" min="0" value="${r.saldo}"></div>
+      <div class="hint" id="aHint">Saldo no app: <b>${nf(r.saldo)} un.</b></div>
+      <div class="field"><label>Motivo (opcional)</label>
+        <input id="aObs" type="text" placeholder="Perda, quebra, erro de contagem…" autocomplete="off"></div>
+      <button class="btn" id="aSave">Salvar ajuste</button>
+      <div class="note">O ajuste grava a diferença entre o contado e o saldo atual.</div>
+    </div>`);
+  const inp = $('#aQty');
+  inp.addEventListener('input', () => {
+    const n = Math.floor(Number(inp.value) || 0);
+    const d = n - r.saldo;
+    $('#aHint').innerHTML = d === 0 ? `Saldo no app: <b>${nf(r.saldo)} un.</b>` :
+      `Diferença: <b>${d > 0 ? '+' : ''}${nf(d)} un.</b> (${nf(r.saldo)} → ${nf(n)})`;
+  });
+  $('#aSave').addEventListener('click', () => {
+    const n = Math.max(0, Math.floor(Number(inp.value) || 0));
+    const d = n - r.saldo;
+    if (d === 0) { closeSheet(); return toast('Nada mudou.'); }
+    state.moves.push({
+      id: uid(), ts: new Date().toISOString(), date: todayISO(),
+      pid, qty: d, tipo: 'ajuste', obs: $('#aObs').value.trim() || 'Ajuste de contagem'
+    });
+    save(); closeSheet(); render(); toast(`Ajuste salvo · ${d > 0 ? '+' : ''}${d} un.`);
+  });
+}
+
+/* ============ ações globais ============ */
+document.addEventListener('click', e => {
+  const row = e.target.closest('[data-pid]');
+  if (row && row.classList.contains('row')) { openProduct(row.dataset.pid); return; }
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const pid = act.dataset.pid;
+    if (act.dataset.act === 'sale') openSale(pid);
+    if (act.dataset.act === 'entrada') openEntrada(pid);
+    if (act.dataset.act === 'ajuste') openAjuste(pid);
+    return;
+  }
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const s = state.sales.find(x => x.id === del.dataset.del);
+    if (!s) return;
+    const p = state.products.find(x => x.id === s.pid);
+    if (confirm(`Excluir esta venda de ${s.qty} un.${p ? ' de ' + p.nome : ''}?\nAs unidades voltam ao estoque.`)) {
+      state.sales = state.sales.filter(x => x.id !== s.id);
+      save(); render(); toast(`${s.qty} un. devolvidas ao estoque`);
+    }
+    return;
+  }
+  const chip = e.target.closest('.chip');
+  if (chip) { brandFilter = chip.dataset.b || ''; render(); }
+});
+
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.view; closeSheet(); render(); window.scrollTo({ top: 0 });
+}));
+
+$('#q').addEventListener('input', e => { q = e.target.value; render(); });
+$('#fab').addEventListener('click', () => { if (state.mode !== 'consulta') openSale(); });
+
+/* --- ajustes --- */
+$('#toggleMode').addEventListener('click', () => {
+  state.mode = state.mode === 'consulta' ? 'dono' : 'consulta';
+  save(); $('#modeSwitch').classList.toggle('on', state.mode === 'consulta');
+  render();
+  toast(state.mode === 'consulta' ? 'Modo consulta ativado' : 'Modo dono ativado');
+});
+
+function summaryText() {
+  const c = calc();
+  const units = c.rows.reduce((a, r) => a + Math.max(0, r.saldo), 0);
+  const zer = c.rows.filter(r => r.saldo <= 0);
+  const bai = c.rows.filter(r => r.saldo > 0 && r.saldo <= 2);
+  const d = new Date();
+  const hoje = state.sales.filter(s => s.date === todayISO()).reduce((a, s) => a + s.qty, 0);
+  let t = `ESTOQUE — ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}\n`;
+  t += `${nf(units)} unidades · ${c.rows.length} itens · vendidas hoje: ${nf(hoje)}\n`;
+  if (zer.length) t += `\nZERADO (${zer.length}):\n` + zer.map(r => `• ${r.p.nome} (${r.p.marca})`).join('\n') + '\n';
+  if (bai.length) t += `\nBAIXO (${bai.length}):\n` + bai.map(r => `• ${r.p.nome} (${r.p.marca}) — ${r.saldo} un.`).join('\n') + '\n';
+  return t.trim();
+}
+$('#btnCopy').addEventListener('click', async () => {
+  const txt = summaryText();
+  try {
+    if (navigator.share) { await navigator.share({ text: txt }); }
+    else { await navigator.clipboard.writeText(txt); toast('Resumo copiado — cole no WhatsApp'); }
+  } catch (e) { /* usuário cancelou */ }
+});
+
+function backupBlob() {
+  const data = {
+    app: 'estoque', versao: 2, exportado: new Date().toISOString(),
+    produtos: state.products,
+    vendas: state.sales,
+    movimentos: state.moves
+  };
+  return new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+}
+$('#btnExport').addEventListener('click', async () => {
+  const name = `estoque-backup-${todayISO()}.json`;
+  const blob = backupBlob();
+  try {
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Backup do estoque' });
+      return;
+    }
+  } catch (e) { /* cai para download */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Backup gerado');
+});
+$('#btnImport').addEventListener('click', () => $('#fileIn').click());
+$('#fileIn').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!d.produtos || !Array.isArray(d.produtos)) throw new Error('formato');
+      if (!confirm('Substituir os dados deste aparelho pelo backup?')) return;
+      state = {
+        products: d.produtos.map(p => ({ id: p.id, marca: p.marca, nome: p.nome, ap: p.ap || '', inicial: p.inicial || 0 })),
+        sales: (d.vendas || []).map(s => ({ ...s })),
+        moves: (d.movimentos || []).map(m => ({ ...m })),
+        mode: state.mode, created: todayISO()
+      };
+      save(); $('#modeSwitch').classList.toggle('on', state.mode === 'consulta');
+      render(); toast('Backup importado');
+    } catch (err) { toast('Arquivo inválido. Use um backup gerado pelo app.'); }
+    e.target.value = '';
+  };
+  rd.readAsText(f);
+});
+$('#btnReset').addEventListener('click', () => {
+  if (!confirm('Apagar vendas, entradas e ajustes e voltar ao estoque inicial?')) return;
+  state.sales = []; state.moves = [];
+  save(); render(); toast('Recomeçado do estoque inicial');
+});
+
+/* ============ início ============ */
+$('#modeSwitch').classList.toggle('on', state.mode === 'consulta');
+render();
+
+
+</script>
+</body>
+</html>
