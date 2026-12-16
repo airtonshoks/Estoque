@@ -420,11 +420,14 @@ function loadState() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      if (s && Array.isArray(s.products) && s.products.length) return s;
+      if (s && Array.isArray(s.products) && s.products.length) {
+        s.products.forEach(p => { if (typeof p.custo !== 'number') p.custo = 0; });
+        return s;
+      }
     }
   } catch (e) {}
   return {
-    products: SEED.map(p => ({ id: p.id, marca: p.marca, nome: p.nome, ap: p.ap, inicial: p.inicial })),
+    products: SEED.map(p => ({ id: p.id, marca: p.marca, nome: p.nome, ap: p.ap, custo: p.custo || 0, inicial: p.inicial })),
     sales: [], moves: [], mode: 'dono', created: todayISO()
   };
 }
@@ -433,6 +436,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catc
 /* ============ utilidades ============ */
 const $ = s => document.querySelector(s);
 const nf = n => new Intl.NumberFormat('pt-BR').format(n);
+const nf2 = n => (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nbsp = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function todayISO() { const d = new Date(); return iso(d); }
 function iso(d) {
@@ -573,14 +577,24 @@ function renderSales() {
   for (const d of days) {
     const arr = byDay[d].slice().sort((a, b) => (b.ts || '').localeCompare(a.ts || ''));
     const units = arr.reduce((a, s) => a + s.qty, 0);
+    const dayVal = arr.reduce((a, s) => a + (Number(s.valor) || 0), 0);
+    const dayLucro = arr.reduce((a, s) => a + (typeof s.custoUnit === 'number' ? (Number(s.valor) || 0) - s.custoUnit * s.qty : 0), 0);
     h += `<div class="day-head"><h3>${dayLabel(d)}<em>${arr.length} ${arr.length > 1 ? 'vendas' : 'venda'}</em></h3>
-      <span class="tot">${units} un.</span></div><div class="card">`;
+      <span class="tot">${units} un.${dayVal ? ' · R$ ' + nf2(dayVal) : ''}${dayLucro ? ' · lucro R$ ' + nf2(dayLucro) : ''}</span></div><div class="card">`;
     for (const s of arr) {
       const p = byId[s.pid];
-      const extra = [p ? p.ap : '', s.cliente ? 'cliente: ' + s.cliente : '', s.valor ? 'R$ ' + nf(s.valor) : ''].filter(Boolean).join(' · ');
+      const lucro = (Number(s.valor) > 0 && typeof s.custoUnit === 'number')
+        ? s.valor - s.custoUnit * s.qty : null;
+      const extra = [
+        p ? p.marca : '',
+        p && p.ap ? p.ap : '',
+        s.cliente ? 'cliente: ' + s.cliente : '',
+        Number(s.valor) > 0 ? 'R$ ' + nf2(s.valor) : '',
+        lucro !== null ? (lucro >= 0 ? 'lucro: R$ ' + nf2(lucro) : 'prejuízo: R$ ' + nf2(-lucro)) : ''
+      ].filter(Boolean).join(' · ');
       h += `<div class="sale">
         <span class="q">${s.qty}</span>
-        <div class="info"><b>${p ? nbsp(p.nome) : 'Produto removido'}</b><span>${nbsp(extra || (p ? p.marca : ''))}</span></div>
+        <div class="info"><b>${p ? nbsp(p.nome) : 'Produto removido'}</b><span>${nbsp(extra)}</span></div>
         <button class="del" data-del="${s.id}" aria-label="Excluir venda">×</button>
       </div>`;
     }
@@ -599,9 +613,13 @@ function renderPanel(c) {
     const from = daysAgo(n - 1);
     return state.sales.filter(s => s.date >= from && s.date <= todayISO()).reduce((a, s) => a + s.qty, 0);
   };
+  const fact = state.sales.reduce((a, s) => a + (Number(s.valor) || 0), 0);
+  const lucroTot = state.sales.reduce((a, s) => a + (typeof s.custoUnit === 'number' ? (Number(s.valor) || 0) - s.custoUnit * s.qty : 0), 0);
   $('#kpis').innerHTML = `
     <div class="kpi good"><b>${nf(units)}</b><span>Em estoque</span></div>
     <div class="kpi"><b>${nf(sold)}</b><span>Vendidas no total</span></div>
+    <div class="kpi"><b style="font-size:21px">R$ ${nf2(fact)}</b><span>Faturamento</span></div>
+    <div class="kpi ${lucroTot < 0 ? 'warn' : 'good'}"><b style="font-size:21px">R$ ${nf2(lucroTot)}</b><span>Lucro</span></div>
     <div class="kpi warn"><b>${zer}</b><span>Zerados</span></div>
     <div class="kpi warn"><b>${bai}</b><span>Nível baixo</span></div>
     <div class="kpi"><b>${nf(inRange(1))}</b><span>Hoje</span></div>
@@ -665,7 +683,7 @@ function productOptions(sel) {
   for (const marca of [...new Set(state.products.map(p => p.marca))]) {
     h += `<optgroup label="${nbsp(marca)}">`;
     for (const p of state.products.filter(x => x.marca === marca)) {
-      h += `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${nbsp(p.nome)}${p.ap ? ' — ' + nbsp(p.ap) : ''}</option>`;
+      h += `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${nbsp(p.marca)} · ${nbsp(p.nome)}${p.ap ? ' — ' + nbsp(p.ap) : ''}</option>`;
     }
     h += `</optgroup>`;
   }
@@ -682,7 +700,7 @@ function openProduct(pid) {
   openSheet(`
     <div class="sheet-hd">
       <h3>${nbsp(r.p.nome)}</h3>
-      <p>${nbsp(r.p.marca)}${r.p.ap ? ' · ' + nbsp(r.p.ap) : ''}</p>
+      <p>${nbsp(r.p.marca)}${r.p.ap ? ' · ' + nbsp(r.p.ap) : ''}${r.p.custo > 0 ? ' · custo R$ ' + nf2(r.p.custo) : ''}</p>
     </div>
     <div class="sheet-bd">
       <div style="display:flex;align-items:flex-end;gap:10px;margin:6px 0 4px">
@@ -721,6 +739,8 @@ function openNovoProduto() {
       <div class="field"><label>Marca</label><input id="nMarca" type="text" placeholder="Ex.: King" autocomplete="off"></div>
       <div class="field"><label>Nome do produto</label><input id="nNome" type="text" placeholder="Ex.: Dianabol" autocomplete="off"></div>
       <div class="field"><label>Apresentação (opcional)</label><input id="nAp" type="text" placeholder="Ex.: 100 comp 10mg" autocomplete="off"></div>
+      <div class="field"><label>Valor de custo (R$)</label>
+        <input id="nCusto" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
       <div class="field"><label>Estoque inicial</label>
         <input id="nIni" type="number" inputmode="numeric" min="0" value="0"></div>
       <button class="btn teal" id="nSave">Cadastrar produto</button>
@@ -730,7 +750,7 @@ function openNovoProduto() {
     const marca = $('#nMarca').value.trim(), nome = $('#nNome').value.trim();
     if (!marca || !nome) return toast('Informe a marca e o nome do produto.');
     const inicial = Math.max(0, Math.floor(Number($('#nIni').value) || 0));
-    state.products.push({ id: uid(), marca, nome, ap: $('#nAp').value.trim(), inicial });
+    state.products.push({ id: uid(), marca, nome, ap: $('#nAp').value.trim(), custo: Math.round((Number($('#nCusto').value) || 0) * 100) / 100, inicial });
     save(); closeSheet(); render();
     toast(`${nome} cadastrado · ${inicial} un. no estoque`);
   });
@@ -741,11 +761,13 @@ function openEditarProduto(pid) {
   const p = state.products.find(x => x.id === pid);
   if (!p) return;
   openSheet(`
-    <div class="sheet-hd"><h3>Editar produto</h3><p>Altera marca, nome e apresentação. O histórico de vendas fica intacto.</p></div>
+    <div class="sheet-hd"><h3>Editar produto</h3><p>Altera marca, nome, apresentação e custo. O histórico de vendas fica intacto.</p></div>
     <div class="sheet-bd">
       <div class="field"><label>Marca</label><input id="edMarca" type="text" value="${nbsp(p.marca)}" autocomplete="off"></div>
       <div class="field"><label>Nome do produto</label><input id="edNome" type="text" value="${nbsp(p.nome)}" autocomplete="off"></div>
       <div class="field"><label>Apresentação (opcional)</label><input id="edAp" type="text" value="${nbsp(p.ap || '')}" autocomplete="off"></div>
+      <div class="field"><label>Valor de custo (R$)</label>
+        <input id="edCusto" type="number" inputmode="decimal" min="0" step="0.01" value="${p.custo || ''}" placeholder="0,00"></div>
       <button class="btn teal" id="edSave">Salvar alterações</button>
       <div class="note">Se mudar a marca, o produto se reorganiza no grupo novo.</div>
     </div>`);
@@ -753,6 +775,7 @@ function openEditarProduto(pid) {
     const marca = $('#edMarca').value.trim(), nome = $('#edNome').value.trim();
     if (!marca || !nome) return toast('A marca e o nome não podem ficar vazios.');
     p.marca = marca; p.nome = nome; p.ap = $('#edAp').value.trim();
+    p.custo = Math.round((Number($('#edCusto').value) || 0) * 100) / 100;
     save(); closeSheet(); render();
     toast('Produto atualizado');
   });
@@ -780,15 +803,34 @@ function openSale(pid) {
       <div class="field"><label>Cliente (opcional)</label><input id="sCli" type="text" placeholder="Nome" autocomplete="off"></div>
       <div class="field"><label>Valor da venda (R$)</label>
         <input id="sVal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+      <div class="hint" id="sLucro"></div>
       <button class="btn teal" id="sSave">Confirmar venda</button>
       <div class="note">Ao confirmar, a quantidade sai do saldo deste produto.</div>
     </div>`);
-  const prod = $('#sProd'), qty = $('#sQty'), hint = $('#sHint');
+  const prod = $('#sProd'), qty = $('#sQty'), hint = $('#sHint'), val = $('#sVal');
+  const updLucro = () => {
+    const r = c.byId[prod.value];
+    if (!r) { $('#sLucro').innerHTML = ''; return; }
+    const custo = r.p.custo || 0;
+    if (!(custo > 0)) {
+      $('#sLucro').innerHTML = 'Produto sem custo — preencha o <b>valor de custo</b> em Editar para ver o lucro.';
+      return;
+    }
+    const n = Math.max(1, Math.floor(Number(qty.value) || 1));
+    const v = Number(val.value);
+    const l = v > 0 ? v - custo * n : null;
+    $('#sLucro').innerHTML = l === null
+      ? `Custo: <b>R$ ${nf2(custo)}</b> × ${n} un. = R$ ${nf2(custo * n)}`
+      : `Custo R$ ${nf2(custo)} × ${n} un. — lucro previsto: <b style="color:${l >= 0 ? 'var(--teal)' : 'var(--alarm)'}">R$ ${nf2(l)}</b>`;
+  };
   const upd = () => {
     const r = c.byId[prod.value];
     hint.innerHTML = r ? `Saldo atual: <b>${nf(r.saldo)} un.</b>${r.saldo <= 0 ? ' — produto zerado' : ''}` : '';
+    updLucro();
   };
   prod.addEventListener('change', upd); upd();
+  val.addEventListener('input', updLucro);
+  qty.addEventListener('input', updLucro);
   document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
     const d = Number(b.dataset.step);
     qty.value = Math.max(1, (Number(qty.value) || 1) + d);
@@ -800,7 +842,9 @@ function openSale(pid) {
     if (r && n > r.saldo) return toast(`Só há ${nf(r.saldo)} un. de ${r.p.nome.split(' · ')[0]}.`);
     state.sales.push({
       id: uid(), ts: new Date().toISOString(), date: $('#sDate').value || todayISO(),
-      pid: prod.value, qty: n, cliente: $('#sCli').value.trim(), valor: Math.round((Number($('#sVal').value) || 0) * 100) / 100
+      pid: prod.value, qty: n, cliente: $('#sCli').value.trim(),
+      valor: Math.round((Number($('#sVal').value) || 0) * 100) / 100,
+      custoUnit: r ? Math.round((r.p.custo || 0) * 100) / 100 : 0
     });
     save(); closeSheet(); render();
     toast(`Venda registrada · −${n} un. no estoque`);
@@ -975,7 +1019,7 @@ $('#fileIn').addEventListener('change', e => {
       if (!d.produtos || !Array.isArray(d.produtos)) throw new Error('formato');
       if (!confirm('Substituir os dados deste aparelho pelo backup?')) return;
       state = {
-        products: d.produtos.map(p => ({ id: p.id, marca: p.marca, nome: p.nome, ap: p.ap || '', inicial: p.inicial || 0 })),
+        products: d.produtos.map(p => ({ id: p.id, marca: p.marca, nome: p.nome, ap: p.ap || '', custo: typeof p.custo === 'number' ? p.custo : 0, inicial: p.inicial || 0 })),
         sales: (d.vendas || []).map(s => ({ ...s })),
         moves: (d.movimentos || []).map(m => ({ ...m })),
         mode: state.mode, created: todayISO()
