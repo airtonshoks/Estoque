@@ -29,7 +29,7 @@ input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
 
 /* ---------- header ---------- */
 .top{
-  position:sticky; top:0; z-index:30; background:var(--ink); color:#fff;
+  position:relative; background:var(--ink); color:#fff;
   padding:calc(env(safe-area-inset-top) + 10px) 16px 12px;
 }
 .top-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
@@ -56,7 +56,17 @@ input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
 .top-side span{font-size:10px;color:#9FB3AE;letter-spacing:.06em;text-transform:uppercase}
 
 /* ---------- search / chips ---------- */
-.searchwrap{padding:12px 16px 0;background:var(--paper);position:sticky;top:0;z-index:20}
+.searchwrap{
+  padding:10px 16px 8px;background:var(--paper);position:sticky;top:0;z-index:20;
+  box-shadow:0 8px 14px -12px rgba(22,32,42,.55);
+}
+.mini-tools{display:flex;align-items:center;gap:14px;margin:6px 0 0}
+.mini-tools button{
+  font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--teal);
+  padding:2px 0;display:inline-flex;align-items:center;gap:4px
+}
+.mini-tools .sp{flex:1}
+.mini-tools .cnt{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:0}
 .searchbox{
   display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);
   border-radius:9px;padding:0 11px;height:42px;
@@ -79,9 +89,15 @@ input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
 /* ---------- list ---------- */
 main{padding:0 0 104px}
 .brand-head{
-  display:flex;align-items:center;gap:8px;padding:16px 16px 7px;
-  position:relative;
+  display:flex;align-items:center;gap:7px;padding:13px 16px 7px;width:100%;
+  text-align:left;cursor:pointer;
 }
+.brand-head .chev{
+  flex:none;font-size:11px;color:var(--muted);line-height:1;width:10px;text-align:center;
+  transition:transform .16s ease;
+}
+.brand-head.closed .chev{transform:rotate(-90deg)}
+.brand-head.closed{padding-bottom:9px}
 .brand-head h2{
   margin:0;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);
 }
@@ -97,7 +113,7 @@ main{padding:0 0 104px}
 }
 .row{
   display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;
-  padding:11px 13px;border-bottom:1px solid #EFF1ED;width:100%;text-align:left;
+  padding:9px 13px;border-bottom:1px solid #EFF1ED;width:100%;text-align:left;
 }
 .row:last-child{border-bottom:0}
 .row .nm{font-size:14.5px;font-weight:500;letter-spacing:-.01em;line-height:1.25}
@@ -120,7 +136,7 @@ main{padding:0 0 104px}
 
 /* gauge: régua de seringa */
 .gauge{
-  grid-column:1/-1;height:5px;border-radius:0;background:#E8EBE6;position:relative;overflow:hidden;
+  grid-column:1/-1;height:4px;border-radius:0;background:#E8EBE6;position:relative;overflow:hidden;
   margin-top:2px;
 }
 .gauge i{position:absolute;left:0;top:0;bottom:0;background:var(--teal);border-radius:0}
@@ -212,6 +228,14 @@ nav svg{width:21px;height:21px}
 .fab:active{transform:scale(.96)}
 .fab.hide{opacity:0;pointer-events:none;transform:scale(.9)}
 .fab svg{width:20px;height:20px}
+.toTop{
+  position:fixed;right:18px;bottom:calc(136px + env(safe-area-inset-bottom));z-index:39;
+  width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.96);
+  border:1px solid var(--line);display:grid;place-items:center;
+  box-shadow:0 4px 12px rgba(22,32,42,.14);color:var(--ink-2);font-size:17px;
+  opacity:0;pointer-events:none;transition:opacity .18s ease;
+}
+.toTop.on{opacity:1;pointer-events:auto}
 
 /* ---------- sheet ---------- */
 .scrim{
@@ -309,6 +333,11 @@ nav svg{width:21px;height:21px}
       <input id="q" type="search" placeholder="Buscar produto" autocomplete="off">
     </div>
     <div class="chips" id="chips"></div>
+    <div class="mini-tools">
+      <button id="toggleAll">Recolher tudo</button>
+      <span class="sp"></span>
+      <span class="cnt" id="listCount"></span>
+    </div>
   </div>
   <div id="stockList"></div>
 </div>
@@ -371,6 +400,7 @@ nav svg{width:21px;height:21px}
   </div>
 </div>
 
+<button class="toTop" id="toTop" aria-label="Voltar ao topo">↑</button>
 <button class="fab" id="fab">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
   Venda
@@ -526,26 +556,49 @@ function renderChips(c) {
   }
   $('#chips').innerHTML = h;
 }
+let collapsed = {};
+try { collapsed = JSON.parse(localStorage.getItem('estoque.collapsed') || '{}') || {}; } catch (e) { collapsed = {}; }
+let stockBrands = [];
+function saveCollapsed() { try { localStorage.setItem('estoque.collapsed', JSON.stringify(collapsed)); } catch (e) {} }
+function allClosed() {
+  const m = stockBrands;
+  return m.length > 0 && m.every(b => collapsed[b]);
+}
+function syncTools() {
+  const btn = $('#toggleAll'); if (btn) btn.textContent = allClosed() ? 'Abrir tudo' : 'Recolher tudo';
+}
+
 function renderStock(c) {
   renderChips(c);
   const term = norm(q.trim());
   let list = c.rows;
   if (brandFilter) list = list.filter(r => r.p.marca === brandFilter);
-  if (term) list = list.filter(r => norm(r.p.nome + ' ' + r.p.ap).includes(term));
+  if (term) list = list.filter(r => norm(r.p.nome + ' ' + (r.p.ap || '') + ' ' + r.p.marca).includes(term));
+
+  const countEl = $('#listCount');
+  if (countEl) countEl.textContent = list.length === 1 ? '1 item' : list.length + ' itens';
 
   if (!list.length) {
     $('#stockList').innerHTML = `<div class="empty"><b>Nenhum produto encontrado</b><p>Tente outro nome ou toque em “Todas” para ver o estoque completo.</p></div>`;
     return;
   }
-  let html = '', cur = '';
+
   const groups = {};
   for (const r of list) (groups[r.p.marca] = groups[r.p.marca] || []).push(r);
-  for (const marca of Object.keys(groups)) {
+  stockBrands = Object.keys(groups);
+  const filtering = !!term || !!brandFilter;
+
+  let html = '';
+  stockBrands.forEach((marca, bi) => {
     const arr = groups[marca];
     const un = arr.reduce((a, r) => a + Math.max(0, r.saldo), 0);
     const zero = arr.filter(r => r.saldo <= 0).length;
-    html += `<div class="brand-head"><h2>${nbsp(marca)}</h2><span class="rule"></span>
-      <span class="sum"><b>${nf(un)}</b> un.${zero ? ' · ' + zero + ' zer.' : ''}</span></div><div class="card">`;
+    const closed = !filtering && !!collapsed[marca];
+    html += `<button class="brand-head${closed ? ' closed' : ''}" data-bi="${bi}">
+      <span class="chev">▾</span><h2>${nbsp(marca)}</h2><span class="rule"></span>
+      <span class="sum"><b>${nf(un)}</b> un. · ${arr.length} it.${zero ? ' · ' + zero + ' zer.' : ''}</span></button>`;
+    if (closed) return;
+    html += `<div class="card">`;
     for (const r of arr) {
       const cls = r.st === 'ok' ? '' : r.st;
       html += `<button class="row" data-pid="${r.p.id}">
@@ -558,9 +611,34 @@ function renderStock(c) {
       </button>`;
     }
     html += `</div>`;
-  }
+  });
   $('#stockList').innerHTML = html;
+  syncTools();
 }
+
+/* --- recolher / abrir grupos de marca --- */
+document.addEventListener('click', (e) => {
+  const head = e.target.closest('.brand-head');
+  if (head && head.dataset.bi !== undefined) {
+    const marca = stockBrands[Number(head.dataset.bi)];
+    if (marca) { collapsed[marca] = !collapsed[marca]; saveCollapsed(); render(); }
+    return;
+  }
+  const t = e.target.closest('#toggleAll');
+  if (t) {
+    const closeAll = !allClosed();
+    stockBrands.forEach(b => collapsed[b] = closeAll);
+    saveCollapsed(); render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (e.target.closest('#toTop')) window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+window.addEventListener('scroll', () => {
+  const b = $('#toTop'); if (!b) return;
+  b.classList.toggle('on', window.scrollY > 420 && !$('#view-estoque').hidden);
+}, { passive: true });
 
 /* ============ render: vendas ============ */
 function renderSales() {
